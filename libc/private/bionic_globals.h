@@ -43,6 +43,8 @@
 #include "private/bionic_malloc_dispatch.h"
 #include "private/bionic_vdso.h"
 
+#define GLOBAL_FLAG_DISABLE_HARDENED_MALLOC 1
+
 struct libc_globals {
   vdso_entry vdso[VDSO_END];
   long setjmp_cookie;
@@ -65,6 +67,7 @@ struct libc_globals {
   _Atomic(const MallocDispatch*) default_dispatch_table;
   MallocDispatch malloc_dispatch_table;
   int prog_id;
+  int flags;
 };
 
 struct memtag_dynamic_entries_t {
