@@ -51,6 +51,7 @@
 #include "private/bionic_defs.h"
 #include "private/bionic_elf_tls.h"
 #include "private/bionic_globals.h"
+#include "private/bionic_prog_id.h"
 #include "platform/bionic/macros.h"
 #include "private/bionic_ssp.h"
 #include "private/bionic_tls.h"
@@ -119,9 +120,33 @@ static void init_prog_id(libc_globals* globals) {
 
 #undef IS
 
+  // LineageOS (Nothing Phone (2)): the Qualcomm/Nothing vendor executables and
+  // the prebuilt vendor daemons installed on system_ext have never been
+  // validated with hardened_malloc, so they keep Scudo by default.
+  static const char* const prebuilt_system_ext_progs[] = {
+    "/system_ext/bin/dpmd",
+    "/system_ext/bin/qccsyshal@1.2-service",
+    "/system_ext/bin/qccsyshal_aidl-service",
+    "/system_ext/bin/sltntc",
+    "/system_ext/bin/tcmd",
+    "/system_ext/bin/wfdservice64",
+  };
+  bool is_vendor_prog = starts_with(exe_path, "/vendor/") || starts_with(exe_path, "/odm/") ||
+                        starts_with(exe_path, "/apex/com.google.");
+  for (const char* prog : prebuilt_system_ext_progs) {
+    if (!strcmp(exe_path, prog)) {
+      is_vendor_prog = true;
+    }
+  }
+  if (is_vendor_prog) {
+    flags = GLOBAL_FLAG_DISABLE_HARDENED_MALLOC;
+  }
+
+  // On debuggable builds, any executable (not only vendor ones) can be switched
+  // per process by basename, without rebuilding:
+  //   setprop persist.device_config.memory_safety_native.hardened_malloc.mode_override.process.<name> enabled|disabled
   bool is_debuggable = is_debuggable_build();
-  const bool is_vendor_prog = starts_with(exe_path, "/vendor/") || starts_with(exe_path, "/apex/com.google.");
-  if (is_debuggable && is_vendor_prog) {
+  if (is_debuggable) {
     const char* basename = __gnu_basename(exe_path);
     static const char propName[] = "persist.device_config.memory_safety_native.hardened_malloc.mode_override.process.";
     char sysprop_name[512];
@@ -135,6 +160,16 @@ static void init_prog_id(libc_globals* globals) {
       prog_id = 0;
       flags = 0;
     }
+  }
+
+  // Global off switch for every dynamically linked process, on any build type:
+  //   setprop persist.device_config.memory_safety_native.hardened_malloc.mode_override disabled
+  // (the memory_safety_native property namespace is readable by all domains).
+  char global_mode[PROP_VALUE_MAX];
+  if (get_property_value("persist.device_config.memory_safety_native.hardened_malloc.mode_override",
+                         global_mode, sizeof(global_mode)) &&
+      strcmp(global_mode, "disabled") == 0) {
+    flags = GLOBAL_FLAG_DISABLE_HARDENED_MALLOC;
   }
 
   // libc_globals struct is write-protected

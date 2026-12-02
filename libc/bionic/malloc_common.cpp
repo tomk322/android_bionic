@@ -42,6 +42,7 @@
 #include <private/ScopedPthreadMutexLocker.h>
 #include <private/bionic_config.h>
 #include <private/bionic_defs.h>
+#include <private/bionic_prog_id.h>
 
 #include "gwp_asan_wrappers.h"
 #include "heap_tagging.h"
