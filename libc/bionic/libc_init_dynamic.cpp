@@ -63,9 +63,14 @@ static bool starts_with(const char* s, const char* prefix) {
   return strncmp(s, prefix, strlen(prefix)) == 0;
 }
 
+// Decided at build time rather than from ro.debuggable: root-hiding tools commonly spoof that
+// property to 0, which would silently disable the userdebug-only override below.
 static bool is_debuggable_build() {
-  char pv[8];
-  return get_property_value("ro.debuggable", pv, sizeof(pv)) && strcmp(pv, "1") == 0;
+#if defined(BIONIC_DEBUGGABLE_BUILD)
+  return true;
+#else
+  return false;
+#endif
 }
 
 extern "C" const char* __gnu_basename(const char* path);

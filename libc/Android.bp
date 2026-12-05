@@ -285,6 +285,12 @@ cc_library_static {
     defaults: ["libc_defaults"],
     srcs: ["bionic/libc_init_dynamic.cpp"],
     cflags: ["-fno-stack-protector"],
+    product_variables: {
+        debuggable: {
+            // userdebug/eng: allow the per-process hardened_malloc override
+            cflags: ["-DBIONIC_DEBUGGABLE_BUILD"],
+        },
+    },
 }
 
 // ========================================================
