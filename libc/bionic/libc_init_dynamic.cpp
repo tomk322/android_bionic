@@ -147,6 +147,22 @@ static void init_prog_id(libc_globals* globals) {
     flags = GLOBAL_FLAG_DISABLE_HARDENED_MALLOC;
   }
 
+  // Vendor daemons that handle untrusted input from the network, the radios or media files,
+  // tested with hardened_malloc on this device (2026-12-06): they use it instead of Scudo.
+  static const char* const hardened_malloc_vendor_progs[] = {
+    "/vendor/bin/hw/wpa_supplicant",                          // Wi-Fi authentication
+    "/vendor/bin/ims_rtp_daemon",                             // VoLTE/VoWiFi call media (RTP)
+    "/vendor/bin/hw/android.hardware.nfc-service.nxp",        // NFC
+    "/vendor/bin/hw/android.hardware.gnss-aidl-service-qti",  // GNSS (assistance data)
+    "/vendor/bin/hw/vendor.qti.media.c2@1.0-service",         // hardware video codecs
+    "/vendor/bin/hw/vendor.qti.media.c2audio@1.0-service",    // hardware audio codecs
+  };
+  for (const char* prog : hardened_malloc_vendor_progs) {
+    if (!strcmp(exe_path, prog)) {
+      flags = 0;
+    }
+  }
+
   // On debuggable builds, any executable (not only vendor ones) can be switched
   // per process by basename, without rebuilding:
   //   setprop persist.device_config.memory_safety_native.hardened_malloc.mode_override.process.<name> enabled|disabled
